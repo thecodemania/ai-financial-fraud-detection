@@ -20,7 +20,7 @@ print("fraud counts:", train["Class"].sum(), valid["Class"].sum(), test["Class"]
 
 neg, pos = (train["Class"] == 0).sum(), (train["Class"] == 1).sum()
 model = LGBMClassifier(n_estimators=500, learning_rate=0.05, num_leaves=31,
-                       random_state=42)
+                       random_state=42 , verbose=-1)
 model.fit(train[features], train["Class"])
 
 valid_prob = model.predict_proba(valid[features])[:, 1]
