@@ -1,0 +1,13 @@
+{
+  "pr_auc": 0.6293,
+  "roc_auc": 0.9401,
+  "precision": 0.7143,
+  "recall": 0.6731,
+  "threshold": 0.17,
+  "confusion": {
+    "tn": 42493,
+    "fp": 14,
+    "fn": 17,
+    "tp": 35
+  }
+}
