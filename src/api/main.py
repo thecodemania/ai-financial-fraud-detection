@@ -7,6 +7,14 @@ from src.db.database import FeedbackRecord, SessionLocal, TransactionRecord, ini
 init_db()
 
 app = FastAPI(title="FraudSentinel API")
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 saved = joblib.load("artifacts/fraud_model.joblib")
 ml_model = saved["model"]
