@@ -2,6 +2,9 @@ import joblib
 import numpy as np
 from fastapi import FastAPI
 from pydantic import BaseModel
+from src.db.database import FeedbackRecord, SessionLocal, TransactionRecord, init_db
+
+init_db()
 
 app = FastAPI(title="FraudSentinel API")
 
@@ -68,10 +71,76 @@ def score(txn: Transaction):
     else:
         decision = "APPROVE"
 
+    db = SessionLocal()
+    record = TransactionRecord(
+    amount=txn.amount,
+    hour=txn.hour,
+    remark=txn.remark,
+    device_new=txn.device_new,
+    risk_score=risk_score,
+    decision=decision,
+    ml_probability=round(ml_prob, 4),
+    remark_risk=round(remark_risk, 4),
+    reason_codes=reasons[:3],
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    txn_id = record.id
+    db.close()
+
     return {
+    
+        "transaction_id": txn_id,
+        # "risk_score": risk_score,
         "risk_score": risk_score,
         "decision": decision,
         "ml_probability": round(ml_prob, 4),
         "remark_risk": round(remark_risk, 4),
         "reason_codes": reasons[:3],
     }
+
+@app.get("/api/v1/transactions")
+def list_transactions(limit: int = 20):
+    db = SessionLocal()
+    rows = (
+        db.query(TransactionRecord)
+        .order_by(TransactionRecord.id.desc())
+        .limit(limit)
+        .all()
+    )
+    db.close()
+    return [
+        {
+            "id": r.id,
+            "amount": r.amount,
+            "remark": r.remark,
+            "risk_score": r.risk_score,
+            "decision": r.decision,
+            "reason_codes": r.reason_codes,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+class Feedback(BaseModel):
+    transaction_id: int
+    analyst_decision: str
+    note: str = ""
+
+
+@app.post("/api/v1/feedback")
+def add_feedback(feedback: Feedback):
+    db = SessionLocal()
+    record = FeedbackRecord(
+        transaction_id=feedback.transaction_id,
+        analyst_decision=feedback.analyst_decision,
+        note=feedback.note,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    feedback_id = record.id
+    db.close()
+    return {"feedback_id": feedback_id, "status": "saved"}
