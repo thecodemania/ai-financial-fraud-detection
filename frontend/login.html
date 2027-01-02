@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FraudSentinel - Sign In</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #eef1f6; margin: 0; }
+  nav { background: #14213d; color: white; display: flex; align-items: center;
+        justify-content: space-between; padding: 14px 32px; }
+  nav .brand { font-size: 22px; font-weight: bold; }
+  nav .brand span { color: #ffd166; }
+  nav .links a { color: #c9d4e8; text-decoration: none; margin-left: 26px; font-size: 15px; }
+  nav .links a:hover, nav .links a.active { color: white; }
+  main { max-width: 440px; margin: 56px auto; padding: 0 16px; }
+  .card { background: white; border-radius: 14px; padding: 34px 32px;
+          box-shadow: 0 4px 18px rgba(20,33,61,0.10); }
+  .card h2 { margin: 0 0 6px; color: #14213d; }
+  .card .sub { margin: 0 0 10px; color: #667085; font-size: 14px; }
+  label { display: block; margin: 18px 0 6px; font-weight: bold; font-size: 14px; color: #14213d; }
+  input { width: 100%; padding: 12px; border: 1px solid #ccd3dd; border-radius: 8px; font-size: 15px; }
+  input:focus { outline: 2px solid #ffd166; border-color: #14213d; }
+  .password-row { position: relative; }
+  .password-row button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: auto; margin: 0; padding: 6px 10px; background: none; color: #14213d;
+    font-size: 13px; font-weight: bold; border: 0; cursor: pointer; }
+  .password-row button:hover { background: #eef1f6; }
+  button.main { width: 100%; margin-top: 26px; background: #14213d; color: white;
+    border: 0; padding: 13px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+  button.main:hover { background: #1f3461; }
+  .switch { text-align: center; margin-top: 20px; font-size: 14px; color: #667085; }
+  .switch a { color: #14213d; font-weight: bold; cursor: pointer; }
+  .forgot { text-align: right; margin-top: 10px; font-size: 14px; }
+  .forgot a { color: #14213d; cursor: pointer; }
+  #message { margin-top: 16px; font-size: 14px; }
+  .error { color: #c62828; } .success { color: #1a7f37; }
+  footer { text-align: center; color: #98a2b3; font-size: 13px; margin: 40px 0; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">Fraud<span>Sentinel</span></div>
+  <div class="links">
+    <a href="index.html">Dashboard</a>
+    <a href="login.html" class="active">Sign In</a>
+  </div>
+</nav>
+<main>
+  <div class="card">
+    <h2 id="title">Sign In</h2>
+    <p class="sub" id="subtitle">Welcome back. Sign in to continue.</p>
+
+    <div id="name-row" style="display:none">
+      <label>Full Name</label>
+      <input id="name" type="text" placeholder="Your name">
+    </div>
+
+    <label>Email Address</label>
+    <input id="email" type="email" placeholder="you@example.com">
+
+    <div id="password-row">
+      <label id="password-label">Password</label>
+      <div class="password-row">
+        <input id="password" type="password" placeholder="Your password">
+        <button type="button" id="toggle-password" onclick="togglePassword()">Show</button>
+      </div>
+      <p class="forgot" id="forgot-link"><a onclick="showForgot()">Forgot Password?</a></p>
+    </div>
+
+    <div id="reset-row" style="display:none">
+      <label>Reset Code</label>
+      <input id="reset-code" type="text" placeholder="Enter the reset code">
+      <label>New Password</label>
+      <div class="password-row">
+        <input id="new-password" type="password" placeholder="Your new password">
+        <button type="button" onclick="toggleNewPassword()">Show</button>
+      </div>
+    </div>
+
+    <button class="main" id="submit" onclick="submitForm()">Sign In</button>
+    <div id="message"></div>
+    <p class="switch" id="switch-text">
+      New here? <a onclick="toggleMode()">Create an account</a>
+    </p>
+  </div>
+</main>
+<footer>FraudSentinel — Real-time transaction risk scoring</footer>
+<script>
+const API = "http://127.0.0.1:8000/api/v1";
+let mode = "login"; // login, register, forgot, reset
+
+function togglePassword() {
+  const field = document.getElementById("password");
+  const button = document.getElementById("toggle-password");
+  field.type = field.type === "password" ? "text" : "password";
+  button.textContent = field.type === "password" ? "Show" : "Hide";
+}
+
+function toggleNewPassword() {
+  const field = document.getElementById("new-password");
+  field.type = field.type === "password" ? "text" : "password";
+}
+
+function setMode(next) {
+  mode = next;
+  const titles = {
+    login: ["Sign In", "Welcome back. Sign in to continue.", "Sign In"],
+    register: ["Create Account", "Create your account to get started.", "Create Account"],
+    forgot: ["Forgot Password", "Enter your email to receive a reset code.", "Send Reset Code"],
+    reset: ["Reset Password", "Enter the reset code and your new password.", "Update Password"],
+  };
+  document.getElementById("title").textContent = titles[mode][0];
+  document.getElementById("subtitle").textContent = titles[mode][1];
+  document.getElementById("submit").textContent = titles[mode][2];
+  document.getElementById("name-row").style.display = mode === "register" ? "block" : "none";
+  document.getElementById("password-row").style.display =
+    mode === "login" || mode === "register" ? "block" : "none";
+  document.getElementById("forgot-link").style.display = mode === "login" ? "block" : "none";
+  document.getElementById("reset-row").style.display = mode === "reset" ? "block" : "none";
+  document.getElementById("switch-text").innerHTML =
+    mode === "login"
+      ? 'New here? <a onclick="setMode(\'register\')">Create an account</a>'
+      : 'Back to <a onclick="setMode(\'login\')">Sign in</a>';
+  document.getElementById("message").innerHTML = "";
+}
+
+function toggleMode() {
+  setMode(mode === "login" ? "register" : "login");
+}
+
+function showForgot() {
+  setMode("forgot");
+}
+
+async function submitForm() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const name = document.getElementById("name").value.trim();
+  const box = document.getElementById("message");
+
+  try {
+    if (mode === "forgot") {
+      if (!email) {
+        box.innerHTML = '<span class="error">Please enter your email address.</span>';
+        return;
+      }
+      const res = await fetch(API + "/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        box.innerHTML = '<span class="error">' + data.detail + "</span>";
+        return;
+      }
+      setMode("reset");
+      document.getElementById("message").innerHTML =
+        '<span class="success">Demo reset code: <b>' + data.demo_reset_code +
+        "</b> (in production this is sent by email)</span>";
+      return;
+    }
+
+    if (mode === "reset") {
+      const resetCode = document.getElementById("reset-code").value.trim();
+      const newPassword = document.getElementById("new-password").value;
+      if (!email || !resetCode || !newPassword) {
+        box.innerHTML = '<span class="error">Please fill in all fields.</span>';
+        return;
+      }
+      const res = await fetch(API + "/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          reset_code: resetCode,
+          new_password: newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        box.innerHTML = '<span class="error">' + data.detail + "</span>";
+        return;
+      }
+      setMode("login");
+      document.getElementById("message").innerHTML =
+        '<span class="success">Password updated. Please sign in.</span>';
+      return;
+    }
+
+    if (!email || !password || (mode === "register" && !name)) {
+      box.innerHTML = '<span class="error">Please fill in all fields.</span>';
+      return;
+    }
+
+    const payload = mode === "register" ? { name, email, password } : { email, password };
+    const res = await fetch(API + "/" + mode, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      box.innerHTML = '<span class="error">' + data.detail + "</span>";
+      return;
+    }
+    if (mode === "register") {
+      setMode("login");
+      document.getElementById("message").innerHTML =
+        '<span class="success">Account created. Please sign in.</span>';
+      return;
+    }
+    localStorage.setItem("fraudsentinel_user", JSON.stringify(data));
+    window.location.href = "index.html";
+  } catch (e) {
+    box.innerHTML = '<span class="error">API is not running. Start the server first.</span>';
+  }
+}
+</script>
+</body>
+</html>

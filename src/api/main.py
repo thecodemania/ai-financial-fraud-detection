@@ -152,3 +152,65 @@ def add_feedback(feedback: Feedback):
     feedback_id = record.id
     db.close()
     return {"feedback_id": feedback_id, "status": "saved"}
+
+import hashlib
+import secrets
+
+from fastapi import HTTPException
+from src.db.database import UserRecord
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), salt.encode(), 100_000
+    ).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    salt, digest = stored.split("$", 1)
+    check = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), salt.encode(), 100_000
+    ).hex()
+    return secrets.compare_digest(check, digest)
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/api/v1/register")
+def register(payload: RegisterRequest):
+    db = SessionLocal()
+    existing = db.query(UserRecord).filter(UserRecord.email == payload.email).first()
+    if existing:
+        db.close()
+        raise HTTPException(status_code=400, detail="Email already registered")
+    user = UserRecord(
+        name=payload.name,
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    db.close()
+    return {"id": user.id, "name": user.name, "email": user.email}
+
+
+@app.post("/api/v1/login")
+def login(payload: LoginRequest):
+    db = SessionLocal()
+    user = db.query(UserRecord).filter(UserRecord.email == payload.email).first()
+    db.close()
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return {"id": user.id, "name": user.name, "email": user.email}
