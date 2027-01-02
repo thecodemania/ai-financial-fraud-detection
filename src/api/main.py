@@ -214,3 +214,52 @@ def login(payload: LoginRequest):
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return {"id": user.id, "name": user.name, "email": user.email}
+from datetime import datetime, timedelta
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    reset_code: str
+    new_password: str
+
+
+@app.post("/api/v1/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest):
+    db = SessionLocal()
+    user = db.query(UserRecord).filter(UserRecord.email == payload.email).first()
+    if not user:
+        db.close()
+        raise HTTPException(status_code=404, detail="No account found with this email")
+    reset_code = secrets.token_hex(3).upper()
+    user.reset_token_hash = hashlib.sha256(reset_code.encode()).hexdigest()
+    user.reset_expires_at = datetime.utcnow() + timedelta(minutes=15)
+    db.commit()
+    db.close()
+    # Demo only: in production this code is sent by email.
+    return {"message": "Reset code generated", "demo_reset_code": reset_code}
+
+
+@app.post("/api/v1/reset-password")
+def reset_password(payload: ResetPasswordRequest):
+    db = SessionLocal()
+    user = db.query(UserRecord).filter(UserRecord.email == payload.email).first()
+    if not user or not user.reset_token_hash:
+        db.close()
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code")
+    code_hash = hashlib.sha256(payload.reset_code.strip().upper().encode()).hexdigest()
+    if not secrets.compare_digest(code_hash, user.reset_token_hash):
+        db.close()
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code")
+    if user.reset_expires_at and datetime.utcnow() > user.reset_expires_at:
+        db.close()
+        raise HTTPException(status_code=400, detail="Reset code has expired")
+    user.password_hash = hash_password(payload.new_password)
+    user.reset_token_hash = None
+    user.reset_expires_at = None
+    db.commit()
+    db.close()
+    return {"message": "Password updated. Please sign in."}
